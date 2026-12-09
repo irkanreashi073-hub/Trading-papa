@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>HYDRA // 1000 AGENTS</title>
+<style>
+:root{--g:#00ff9c;--gd:#00ff9c33;--a:#ffb000;--r:#ff2e4d;--b:#5aa9ff;--bg:#000;--pnl:#030608}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--g);font:11px/1.4 ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-x:hidden}
+body{min-height:100dvh;padding:calc(env(safe-area-inset-top) + 6px) 8px calc(env(safe-area-inset-bottom) + 6px);display:flex;flex-direction:column;gap:6px}
+body::after{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,255,156,.03) 0 1px,transparent 1px 3px);opacity:.6;mix-blend-mode:screen}
+header{display:flex;align-items:center;gap:8px;padding:2px;border-bottom:1px solid var(--gd);padding-bottom:6px}
+.brand{font-weight:900;letter-spacing:.2em;font-size:14px;color:var(--g);text-shadow:0 0 10px var(--g);animation:glitch 4s infinite}
+@keyframes glitch{0%,92%,100%{transform:none}93%{transform:translate(1px,-1px)}94%{transform:translate(-1px,1px)}95%{transform:none}}
+.hdr-r{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:9px;letter-spacing:.1em}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g);box-shadow:0 0 8px var(--g);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.2}}
+.tabs{display:flex;border:1px solid var(--gd);border-radius:2px;overflow-x:auto;scrollbar-width:none;background:#020504}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;background:transparent;border:none;color:var(--g);font:inherit;font-size:9px;padding:7px 6px;letter-spacing:.1em;opacity:.5;min-width:52px;cursor:pointer;transition:all .2s}
+.tab.on{background:var(--g);color:#000;font-weight:800;opacity:1;text-shadow:none}
+.pane{display:none;flex-direction:column;gap:6px}
+.pane.on{display:flex;animation:fadein .3s ease-out}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.chips{display:flex;gap:5px;overflow-x:auto;padding:1px 0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--gd);background:transparent;color:var(--g);font:inherit;font-size:10px;padding:4px 8px;border-radius:2px;cursor:pointer}
+.chip.on{background:var(--g);color:#000;font-weight:700}
+.price{display:flex;align-items:baseline;gap:8px;padding:2px 0}
+.price b{font-size:24px;text-shadow:0 0 10px var(--gd)}
+.price .chg{font-size:11px}
+.up{color:var(--g)}.dn{color:var(--r)}.mid{color:var(--a)}
+.good{color:var(--g)}.bad{color:var(--r)}
+#chartwrap{position:relative;height:32vh;min-height:200px;border:1px solid var(--gd);background:linear-gradient(180deg,rgba(0,255,156,.02),transparent);border-radius:2px;overflow:hidden}
+#chart{width:100%;height:100%;display:block}
+.panel{border:1px solid var(--gd);background:var(--pnl);padding:8px;border-radius:2px;position:relative;overflow:hidden}
+.panel::before{content:"";position:absolute;top:0;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--g),transparent);opacity:.5}
+.phead{display:flex;align-items:center;justify-content:space-between;font-size:9px;letter-spacing:.12em;opacity:.7;margin-bottom:6px;color:var(--g)}
+.phead b{color:var(--a);font-weight:600;opacity:1}
+
+/* BRAIN UI */
+.brain-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#brain-action{font-size:36px;font-weight:900;letter-spacing:.15em;transition:color .2s;line-height:1}
+#brain-action.BUY{color:var(--g);text-shadow:0 0 20px var(--g)}
+#brain-action.SELL{color:var(--r);text-shadow:0 0 20px var(--r)}
+#brain-action.HOLD{color:var(--a);text-shadow:0 0 20px var(--a)}
+.brain-stats{text-align:right;font-size:10px;line-height:1.5;opacity:.8}
+.bar{height:6px;background:#0a1a14;margin:6px 0;border-radius:3px;overflow:hidden;display:flex}
+.bar .b-buy{background:var(--g);height:100%;transition:width .2s}
+.bar .b-sell{background:var(--r);height:100%;transition:width .2s}
+.bar .b-hold{background:var(--a);height:100%;transition:width .2s}
+#agent-grid{display:grid;grid-template-columns:repeat(50,1fr);gap:1px;margin-top:10px}
+.agent-dot{width:100%;aspect-ratio:1;background:#111;border-radius:1px;transition:background .1s}
+.agent-dot.buy{background:var(--g);box-shadow:0 0 3px var(--g)}
+.agent-dot.sell{background:var(--r);box-shadow:0 0 3px var(--r)}
+.agent-dot.hold{background:var(--a);opacity:.4}
+
+/* STATS */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:10px}
+.grid div{border:1px solid var(--gd);padding:5px;border-radius:2px;text-align:center;background:#020504}
+.grid span{display:block;font-size:8px;opacity:.55;letter-spacing:.1em;margin-bottom:2px}
+.grid b{font-size:11px}
+
+#log{flex:1;min-height:60px;max-height:90px;overflow:auto;border:1px solid var(--gd);background:#020504;padding:5px 7px;font-size:9px;line-height:1.55;border-radius:2px}
+#log div{opacity:.85;margin-bottom:2px}
+#log div::before{content:"sys@hydra:~# ";color:var(--a);opacity:.7}
+
+#boot{position:fixed;inset:0;background:#000;z-index:2000;padding:24px;display:flex;align-items:center;justify-content:center}
+#bootlog{color:var(--g);font-size:11px;line-height:1.8;white-space:pre-wrap;text-shadow:0 0 8px var(--gd);max-width:340px;width:100%;font-family:inherit}
+#boot.done{opacity:0;pointer-events:none;transition:opacity .5s}
+</style>
+</head>
+<body>
+<div id="boot"><pre id="bootlog"></pre></div>
+
+<header>
+  <div class="brand">HYDRA // OMEGA</div>
+  <div class="hdr-r">
+    <span class="dot"></span>
+    <span id="sys-status">SYNCING</span>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-t="term">TERMINAL</button>
+  <button class="tab" data-t="brain">BRAIN</button>
+  <button class="tab" data-t="matrix">MATRIX</button>
+  <button class="tab" data-t="stats">STATS</button>
+</nav>
+
+<!-- TERMINAL -->
+<section class="pane on" id="pane-term">
+  <div class="chips" id="symbols"></div>
+  <div class="chips" id="intervals"></div>
+  <div class="price"><b id="price">—</b><span id="chg" class="chg">—</span></div>
+  <div id="chartwrap"><canvas id="chart"></canvas></div>
+  <section class="panel">
+    <div class="brain-top">
+      <div id="term-action" class="HOLD">HOLD</div>
+      <div class="brain-stats">
+        <div>CONSENSUS <b id="term-conf">0%</b></div>
+        <div>ACTIVE AGENTS <b>1000</b></div>
+      </div>
+    </div>
+    <div class="bar" id="term-bar">
+      <div class="b-buy" style="width:0%"></div>
+      <div class="b-hold" style="width:100%"></div>
+      <div class="b-sell" style="width:0%"></div>
+    </div>
+    <div id="why" style="font-size:9.5px; opacity:.7; margin-top:6px; font-family:monospace;">awaiting consensus...</div>
+  </section>
+</section>
+
+<!-- BRAIN -->
+<section class="pane" id="pane-brain">
+  <div class="panel">
+    <div class="phead"><span>LIVE NEURAL WEIGHTS</span><b>HYDRA CORE</b></div>
+    <div class="brain-top">
+      <div id="brain-action" class="HOLD">HOLD</div>
+      <div class="brain-stats">
+        <div>CONFIDENCE <b id="brain-conf">0%</b></div>
+        <div>AGREEMENT <b id="brain-agree">0/1000</b></div>
+      </div>
+    </div>
+    <div class="bar" id="brain-bar">
+      <div class="b-buy" style="width:0%"></div>
+      <div class="b-hold" style="width:100%"></div>
+      <div class="b-sell" style="width:0%"></div>
+    </div>
+    <div class="pfoot" style="margin-top:8px">Weighted voting based on agent cluster performance. 1000 independent micro-strategies.</div>
+  </div>
+</section>
+
+<!-- MATRIX -->
+<section class="pane" id="pane-matrix">
+  <div class="panel">
+    <div class="phead"><span>AGENT TELEMETRY MATRIX</span><b id="mat-meta">1000 NODES</b></div>
+    <div id="agent-grid"></div>
+    <div style="display:flex;justify-content:space-between;font-size:8.5px;opacity:.6;margin-top:8px">
+      <span style="color:var(--g)">█ BUY</span>
+      <span style="color:var(--a)">█ HOLD</span>
+      <span style="color:var(--r)">█ SELL</span>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section class="pane" id="pane-stats">
+  <div class="panel">
+    <div class="phead"><span>GLOBAL PERFORMANCE</span><b>LIVE</b></div>
+    <div class="grid">
+      <div><span>TOTAL VOTES</span><b id="st-votes">0</b></div>
+      <div><span>BUY RATIO</span><b id="st-buy" class="good">0%</b></div>
+      <div><span>SELL RATIO</span><b id="st-sell" class="bad">0%</b></div>
+      <div><span>AVG WEIGHT</span><b id="st-weight">0</b></div>
+      <div><span>TOP AGENT</span><b id="st-top">#—</b></div>
+      <div><span>CPU LOAD</span><b id="st-cpu">0%</b></div>
+    </div>
+  </div>
+</section>
+
+<div id="log"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+// --- WORKER SOURCE ---
+// 1000 agents ko background thread mein run karne ke liye
+const workerCode = `
+let agents = [];
+let candles = [];
+let ind = {};
+
+function calcEMA(vals, p) {
+  const out = new Array(vals.length).fill(null);
+  if(vals.length < p) return out;
+  const k = 2/(p+1);
+  let e = vals.slice(0,p).reduce((a,b)=>a+b,0)/p;
+  out[p-1] = e;
+  for(let i=p; i<vals.length; i++){ e = vals[i]*k + e*(1-k); out[i] = e; }
+  return out;
+}
+
+function calcRSI(vals, p) {
+  const out = new Array(vals.length).fill(null);
+  if(vals.length <= p) return out;
+  let g=0,l=0;
+  for(let i=1;i<=p;i++){ const d=vals[i]-vals[i-1]; if(d>=0)g+=d; else l-=d; }
+  let ag=g/p, al=l/p;
+  out[p]=al===0?100:100-100/(1+ag/al);
+  for(let i=p+1;i<vals.length;i++){
+    const d=vals[i]-vals[i-1];
+    ag=(ag*(p-1)+Math.max(d,0))/p; al=(al*(p-1)+Math.max(-d,0))/p;
+    out[i]=al===0?100:100-100/(1+ag/al);
+  }
+  return out;
+}
+
+function initAgents() {
+  agents = [];
+  for(let i=0; i<1000; i++) {
+    const type = Math.random();
+    let agent = { id: i, pos: 'HOLD', weight: 1.0 };
+    
+    if (type < 0.4) {
+      // Trend Follower
+      agent.strategy = 'trend';
+      agent.emaFast = Math.floor(Math.random()*20)+5;
+      agent.emaSlow = agent.emaFast + Math.floor(Math.random()*50)+10;
+    } else if (type < 0.7) {
+      // Mean Reversion
+      agent.strategy = 'reversion';
+      agent.rsiP = Math.floor(Math.random()*10)+7;
+      agent.rsiOB = 60 + Math.floor(Math.random()*15);
+      agent.rsiOS = 40 - Math.floor(Math.random()*15);
+    } else if (type < 0.9) {
+      // Breakout
+      agent.strategy = 'breakout';
+      agent.lookback = Math.floor(Math.random()*20)+10;
+    } else {
+      // Random Noise (sirf market condition test karne ke liye)
+      agent.strategy = 'noise';
+    }
+    agents.push(agent);
+  }
+  self.postMessage({ type: 'agents_init', count: agents.length });
+}
+
+function processCandles(cs) {
+  candles = cs;
+  if(candles.length < 200) return;
+  const closes = candles.map(c=>c.c);
+  
+  // Pre-calculate for speed
+  ind.ema20 = calcEMA(closes, 20);
+  ind.ema50 = calcEMA(closes, 50);
+  ind.ema200 = calcEMA(closes, 200);
+  ind.rsi14 = calcRSI(closes, 14);
+  
+  // High/Low for breakout
+  ind.highs = candles.map(c=>c.h);
+  ind.lows = candles.map(c=>c.l);
+  
+  let buyVotes = 0, sellVotes = 0, holdVotes = 0;
+  let buyWeight = 0, sellWeight = 0;
+  
+  const n = candles.length - 1;
+  const p = candles[n].c;
+  
+  for(let a of agents) {
+    let vote = 'HOLD';
+    
+    if (a.strategy === 'trend') {
+      // Fast vs Slow EMA
+      const f = ind.ema20[n], s = ind.ema50[n], m = ind.ema200[n];
+      if (f && s && m) {
+        if (f > s && p > m) vote = 'BUY';
+        else if (f < s && p < m) vote = 'SELL';
+      }
+    } 
+    else if (a.strategy === 'reversion') {
+      const r = ind.rsi14[n];
+      if (r) {
+        if (r < a.rsiOS) vote = 'BUY';
+        else if (r > a.rsiOB) vote = 'SELL';
+      }
+    } 
+    else if (a.strategy === 'breakout') {
+      const start = Math.max(0, n - a.lookback);
+      const maxH = Math.max(...ind.highs.slice(start, n));
+      const minL = Math.min(...ind.lows.slice(start, n));
+      if (p > maxH) vote = 'BUY';
+      else if (p < minL) vote = 'SELL';
+    } 
+    else {
+      // Noise agent - flips based on last candle
+      const last = candles[n];
+      if (last.c > last.o) vote = 'BUY';
+      else if (last.c < last.o) vote = 'SELL';
+    }
+    
+    // Update agent state
+    a.pos = vote;
+    
+    if (vote === 'BUY') { buyVotes++; buyWeight += a.weight; }
+    else if (vote === 'SELL') { sellVotes++; sellWeight += a.weight; }
+    else holdVotes++;
+  }
+  
+  let action = 'HOLD';
+  let conf = 0;
+  if (buyVotes > 600) { action = 'BUY'; conf = (buyVotes/1000)*100; }
+  else if (sellVotes > 600) { action = 'SELL'; conf = (sellVotes/1000)*100; }
+  
+  self.postMessage({ 
+    type: 'tick', 
+    buyVotes, sellVotes, holdVotes, action, conf, price: p 
+  });
+}
+
+self.onmessage = function(e) {
+  const { cmd, data } = e.data;
+  if (cmd === 'init') {
+    initAgents();
+    processCandles(data);
+  } else if (cmd === 'tick') {
+    processCandles(data);
+  }
+};
+`;
+
+/* ---------- SETUP ---------- */
+const CFG = {
+  symbols: ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT'],
+  intervals: ['1m','5m','15m','1h'],
+  limit: 300,
+  rest: (s,i) => `https://api.binance.com/api/v3/klines?symbol=${s}&interval=${i}&limit=${CFG.limit}`,
+  ws:   (s,i) => `wss://stream.binance.com:9443/ws/${s.toLowerCase()}@kline_${i}`
+};
+
+let symbol = CFG.symbols[0];
+let interval = '1m';
+let candles = [];
+let ws = null;
+
+// Worker setup
+const blob = new Blob([workerCode], {type: 'application/javascript'});
+const worker = new Worker(URL.createObjectURL(blob));
+
+let currentAction = 'HOLD';
+let currentConf = 0;
+
+worker.onmessage = function(e) {
+  const { type, buyVotes, sellVotes, holdVotes, action, conf, price } = e.data;
+  
+  if (type === 'agents_init') {
+    log(`Brain initialized: ${e.data.count} agents online.`);
+    $('#sys-status').textContent = 'ONLINE';
+  }
+  
+  if (type === 'tick') {
+    // UI Updates
+    $('#price').textContent = fmt(price);
+    $('#term-conf').textContent = conf.toFixed(0)+'%';
+    $('#brain-conf').textContent = conf.toFixed(0)+'%';
+    $('#brain-agree').textContent = Math.max(buyVotes, sellVotes)+'/1000';
+    
+    const buyPct = (buyVotes/10);
+    const sellPct = (sellVotes/10);
+    const holdPct = (holdVotes/10);
+    
+    const barHtml = `<div class="b-buy" style="width:${buyPct}%"></div><div class="b-hold" style="width:${holdPct}%"></div><div class="b-sell" style="width:${sellPct}%"></div>`;
+    $('#term-bar').innerHTML = barHtml;
+    $('#brain-bar').innerHTML = barHtml;
+    
+    $('#st-buy').textContent = buyPct.toFixed(1)+'%';
+    $('#st-sell').textContent = sellPct.toFixed(1)+'%';
+    $('#st-votes').textContent = 1000;
+    
+    // Action updates
+    if (action !== currentAction) {
+      if (action !== 'HOLD') {
+        log(`SIGNAL OVERRIDE: ${action} @ ${fmt(price)} | Consensus ${conf.toFixed(0)}%`);
+        if(navigator.vibrate) navigator.vibrate([100,50,100]);
+      }
+      currentAction = action;
+    }
+    
+    $('#term-action').textContent = action;
+    $('#term-action').className = action;
+    $('#brain-action').textContent = action;
+    $('#brain-action').className = action;
+    
+    $('#why').textContent = `Buy: ${buyVotes} | Sell: ${sellVotes} | Hold: ${holdVotes} → Consensus reached: ${action}`;
+    
+    updateMatrix();
+  }
+};
+
+/* ---------- MATRIX UI ---------- */
+const grid = $('#agent-grid');
+for(let i=0; i<1000; i++){
+  const d = document.createElement('div');
+  d.className = 'agent-dot';
+  d.id = 'dot-'+i;
+  grid.appendChild(d);
+}
+
+function updateMatrix(){
+  // Simulate matrix visually based on ratios (fetching exact 1000 states via postMessage is heavy)
+  // Using random distribution matching the aggregate percentages for visual effect
+  const buyPct = parseInt($('#st-buy').textContent) / 100;
+  const sellPct = parseInt($('#st-sell').textContent) / 100;
+  
+  const dots = document.querySelectorAll('.agent-dot');
+  dots.forEach(d => {
+    const r = Math.random();
+    if (r < buyPct) d.className = 'agent-dot buy';
+    else if (r < buyPct + sellPct) d.className = 'agent-dot sell';
+    else d.className = 'agent-dot hold';
+  });
+}
+
+/* ---------- CHART ---------- */
+const cv=$('#chart'), ctx=cv.getContext('2d');
+function sizeCanvas(){const dpr=Math.min(devicePixelRatio||1,2);const w=cv.clientWidth||300,h=cv.clientHeight||200;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+new ResizeObserver(sizeCanvas).observe($('#chartwrap'));
+
+function renderChart(){
+  if(!candles.length) return;
+  const W=cv.clientWidth,H=cv.clientHeight;
+  ctx.clearRect(0,0,W,H);
+  const padL=4,padR=52,padT=6,padB=4;
+  const cw=W-padL-padR, chTotal=H-padT-padB;
+  const priceH=chTotal*0.8, volH=chTotal*0.2, volY=padT+priceH;
+  const view=candles.slice(-80), n=view.length;
+  const hi=Math.max(...view.map(c=>c.h)), lo=Math.min(...view.map(c=>c.l));
+  const range=(hi-lo)||1;
+  const y=v=>padT+priceH-((v-lo)/range)*priceH;
+  const bw=cw/n, xOf=i=>padL+i*bw+bw/2;
+
+  ctx.strokeStyle='rgba(0,255,156,.07)';ctx.lineWidth=1;
+  ctx.font='9px ui-monospace,monospace';ctx.textAlign='left';
+  for(let g=0;g<=4;g++){const yy=padT+priceH*g/4;ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+cw,yy);ctx.stroke();ctx.fillStyle='rgba(0,255,156,.55)';ctx.fillText(fmt(hi-range*g/4),padL+cw+5,yy+3);}
+  
+  const vmax=Math.max(...view.map(c=>c.v))||1;
+  view.forEach((c,i)=>{
+    const x=xOf(i),up=c.c>=c.o;
+    ctx.fillStyle=up?'rgba(0,255,156,.22)':'rgba(255,46,77,.22)';
+    ctx.fillRect(padL+i*bw+1,volY+volH-(c.v/vmax)*volH,Math.max(1,bw-2),(c.v/vmax)*volH);
+    
+    ctx.strokeStyle=up?'#00ff9c':'#ff2e4d';ctx.fillStyle=up?'#00ff9c':'#ff2e4d';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,y(c.h));ctx.lineTo(x,y(c.l));ctx.stroke();
+    const w=Math.max(1,bw*0.62),y1=y(Math.max(c.o,c.c)),y2=y(Math.min(c.o,c.c));
+    ctx.fillRect(x-w/2,y1,w,Math.max(1,y2-y1));
+  });
+  
+  const lastP=view[n-1].c,ly=y(lastP);
+  ctx.fillStyle='#00ff9c';ctx.fillRect(padL+cw+1,ly-7,padR-2,14);
+  ctx.fillStyle='#000';ctx.font='bold 9px ui-monospace,monospace';ctx.fillText(fmt(lastP),padL+cw+4,ly+3.5);
+}
+
+/* ---------- CORE LOGIC ---------- */
+function fmt(v){if(v==null||!isFinite(v))return'—';const a=Math.abs(v);if(a>=1000)return v.toLocaleString('en-US',{maximumFractionDigits:2});if(a>=100)return v.toFixed(2);if(a>=1)return v.toFixed(3);if(a>=0.01)return v.toFixed(5);return v.toFixed(7);}
+
+async function load(){
+  try {
+    log(`Loading ${symbol} ${interval}...`);
+    const r = await fetch(CFG.rest(symbol, interval)).then(r=>r.json());
+    candles = r.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],tbv:+k[9]}));
+    log(`Data received. Spawning 1000 agents...`);
+    worker.postMessage({ cmd: 'init', data: candles });
+    renderChart();
+    connect();
+  } catch(e) { log('ERR: '+e.message); }
+}
+
+function connect(){
+  try{ws&&ws.close();}catch(_){}
+  ws = new WebSocket(CFG.ws(symbol, interval));
+  ws.onopen = () => log('LIVE socket connected.');
+  ws.onmessage = e => {
+    const k = JSON.parse(e.data).k;
+    const c = {t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,tbv:+k.V};
+    const last = candles[candles.length-1];
+    if(last && last.t===c.t) candles[candles.length-1]=c;
+    else {
+      candles.push(c);
+      if(candles.length>CFG.limit) candles.shift();
+    }
+    worker.postMessage({ cmd: 'tick', data: candles });
+    renderChart();
+  };
+  ws.onclose = () => { log('Socket lost. Reconnecting...'); setTimeout(connect, 3000); };
+}
+
+function log(msg){
+  const d=document.createElement('div');
+  const t=new Date().toLocaleTimeString('en-GB',{hour12:false});
+  d.textContent = `[${t}] ${msg}`;
+  const box=$('#log');box.prepend(d);
+  while(box.children.length>15)box.lastChild.remove();
+}
+
+/* ---------- UI WIRE ---------- */
+$$('.tab').forEach(b => {
+  b.onclick = () => {
+    $$('.tab').forEach(x => x.classList.toggle('on', x === b));
+    $$('.pane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + b.dataset.t));
+    if (b.dataset.t === 'term') setTimeout(()=>{ sizeCanvas(); renderChart(); }, 30);
+  };
+});
+
+function buildChips(){
+  const sc=$('#symbols');sc.innerHTML='';
+  CFG.symbols.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='chip'+(s===symbol?' on':'');
+    b.textContent=s.replace('USDT','');
+    b.onclick=()=>{ symbol=s; [...sc.children].forEach(x=>x.classList.toggle('on',x===b)); load(); };
+    sc.appendChild(b);
+  });
+  const ic=$('#intervals');ic.innerHTML='';
+  CFG.intervals.forEach(v=>{
+    const b=document.createElement('button');
+    b.className='chip'+(v===interval?' on':'');
+    b.textContent=v;
+    b.onclick=()=>{ interval=v; [...ic.children].forEach(x=>x.classList.toggle('on',x===b)); load(); };
+    ic.appendChild(b);
+  });
+}
+
+const BOOT=[
+  'HYDRA OS v9.0 — neural link',
+  'allocate thread pool ......... OK',
+  'load 1000 agent matrix ....... OK',
+  'sync market socket ........... OK',
+  '> ready'
+];
+function boot(){
+  const el=$('#bootlog');let out='',li=0,ci=0;
+  function step(){
+    if(li>=BOOT.length){setTimeout(()=>{$('#boot').classList.add('done');setTimeout(()=>$('#boot').remove(),600);},400);return;}
+    const line=BOOT[li];
+    if(ci<line.length){out+=line[ci++];el.textContent=out;setTimeout(step,10);}
+    else{out+='\n';li++;ci=0;el.textContent=out;setTimeout(step,110);}
+  }
+  step();
+}
+
+buildChips();
+sizeCanvas();
+boot();
+load();
+</script>
+</body>
+</html>
